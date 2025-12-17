@@ -1,0 +1,236 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Kategori Produk
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  image       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  products Product[]
+}
+
+// Produk
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  price       Int
+  priceDiscount Int?
+  weight      Int      // dalam gram
+  isActive    Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  
+  images      ProductImage[]
+  variants    ProductVariant[]
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  reviews     Review[]
+}
+
+// Gambar Produk
+model ProductImage {
+  id        String   @id @default(cuid())
+  url       String
+  alt       String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// Variasi Produk (Ukuran & Warna)
+model ProductVariant {
+  id        String   @id @default(cuid())
+  size      String   // S, M, L, XL
+  color     String
+  colorCode String?
+  stock     Int      @default(0)
+  sku       String?  @unique
+  price     Int?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  cartItems CartItem[]
+  orderItems OrderItem[]
+}
+
+// Keranjang Belanja
+model Cart {
+  id        String   @id @default(cuid())
+  sessionId String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  items CartItem[]
+}
+
+// Item Keranjang
+model CartItem {
+  id       String @id @default(cuid())
+  quantity Int    @default(1)
+  
+  cartId     String
+  cart       Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  
+  variantId     String
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+  
+  @@unique([cartId, variantId])
+}
+
+// Pesanan
+model Order {
+  id                String   @id @default(cuid())
+  invoiceNumber     String   @unique
+  status            OrderStatus @default(PENDING)
+  paymentStatus     PaymentStatus @default(PENDING)
+  paymentMethod     String?
+  paymentProof      String?
+  subtotal          Int
+  shippingCost      Int
+  total             Int
+  
+  // Customer Info
+  customerName      String
+  customerEmail     String?
+  customerPhone     String
+  customerAddress   String
+  customerCity      String
+  customerProvince  String
+  customerPostalCode String?
+  
+  // Shipping Info
+  courier           String?
+  courierService    String?
+  trackingNumber    String?
+  
+  notes             String?
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  items             OrderItem[]
+  payments          Payment[]
+}
+
+// Item Pesanan
+model OrderItem {
+  id       String @id @default(cuid())
+  quantity Int
+  price    Int
+  
+  orderId String
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  
+  variantId     String
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+}
+
+// Pembayaran
+model Payment {
+  id            String   @id @default(cuid())
+  amount        Int
+  method        String
+  bankName      String?
+  accountName   String?
+  accountNumber String?
+  proof         String?
+  status        PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  orderId String
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// Review/Testimoni
+model Review {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  rating    Int      // 1-5
+  comment   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// Promo/Banner
+model Banner {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String?
+  image     String
+  link      String?
+  position  Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Bank Accounts
+model BankAccount {
+  id           String   @id @default(cuid())
+  bankName     String
+  accountName  String
+  accountNumber String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Enums
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
